@@ -47,6 +47,7 @@ from .const import (
     STATUS_OFFLINE,
     STATUS_ERROR_MAINCONTROLER_FAIL,
     TOO_HIGH_TEMP_LIMIT,
+    INVALID_TEMP_HOLD_POLLS,
     DEFAULT_TEMP,
     DEVICE_MANUFACTURER,
     DIAL_THERMOSTAT_MODELS,
@@ -926,6 +927,12 @@ class UponorStateProxy:
         self._link_issues_raised = set()
         # Thermostats their controller has lost contact with -> since when.
         self._thermostats_lost_since = {}
+        # Last valid Celsius readings and how many consecutive polls have
+        # returned the 32767 placeholder without a real link fault (#44).
+        self._held_room_temp = {}
+        self._invalid_room_temp_streak = {}
+        self._held_avg_temp = {}
+        self._invalid_avg_temp_streak = {}
         _LOGGER.debug(f"Configdata = {self._config_entry}")
     # Controlers config  
     def get_active_controllers(self):
@@ -1210,9 +1217,9 @@ class UponorStateProxy:
         var = controller + '_average_room_temperature'
         if var in self._data:
             temp = int(self._data[var])
-            if temp != 32767 and temp <= TOO_HIGH_TEMP_LIMIT:
+            if self._raw_temp_is_valid(temp):
                 return round((temp - 320) / 18, 1)
-        return None
+        return self._held_avg_temp.get(controller)
 
     def get_bypass_enable(self, thermostat):
         return self._data.get(thermostat + '_bypass_enable') == "1"
@@ -1548,10 +1555,62 @@ class UponorStateProxy:
     # -------------------------------------------------------------------------
     # Temperatures & humidity
 
+    @staticmethod
+    def _raw_temp_is_valid(raw: int) -> bool:
+        """False for the 32767 'no value' sentinel and other out-of-range raws."""
+        return raw != 32767 and raw <= TOO_HIGH_TEMP_LIMIT
+
+    def _update_temperature_holds(self):
+        """Refresh sticky last-valid temps after a successful poll (issue #44).
+
+        A placeholder 32767 without controller_lost / RF error keeps the last
+        good Celsius value for INVALID_TEMP_HOLD_POLLS polls, then clears so
+        get_temperature / get_status can report no reading / api_error.
+        """
+        for thermostat in self.get_active_thermostats():
+            controller = thermostat.split("_")[0]
+            var = thermostat + "_room_temperature"
+            if var not in self._data:
+                continue
+            raw = int(self._data[var])
+            if self._raw_temp_is_valid(raw):
+                self._held_room_temp[thermostat] = round((raw - 320) / 18, 1)
+                self._invalid_room_temp_streak[thermostat] = 0
+                continue
+            if self.is_controller_lost(controller) or self.is_thermostat_contact_lost(
+                thermostat
+            ):
+                self._held_room_temp.pop(thermostat, None)
+                self._invalid_room_temp_streak[thermostat] = 0
+                continue
+            streak = self._invalid_room_temp_streak.get(thermostat, 0) + 1
+            self._invalid_room_temp_streak[thermostat] = streak
+            if streak > INVALID_TEMP_HOLD_POLLS:
+                self._held_room_temp.pop(thermostat, None)
+
+        for controller in self.get_active_controllers():
+            var = controller + "_average_room_temperature"
+            if var not in self._data:
+                continue
+            raw = int(self._data[var])
+            if self._raw_temp_is_valid(raw):
+                self._held_avg_temp[controller] = round((raw - 320) / 18, 1)
+                self._invalid_avg_temp_streak[controller] = 0
+                continue
+            if self.is_controller_lost(controller):
+                self._held_avg_temp.pop(controller, None)
+                self._invalid_avg_temp_streak[controller] = 0
+                continue
+            streak = self._invalid_avg_temp_streak.get(controller, 0) + 1
+            self._invalid_avg_temp_streak[controller] = streak
+            if streak > INVALID_TEMP_HOLD_POLLS:
+                self._held_avg_temp.pop(controller, None)
+
     def get_temperature(self, thermostat):
         var = thermostat + '_room_temperature'
-        if var in self._data and int(self._data[var]) <= TOO_HIGH_TEMP_LIMIT:
+        if var in self._data and self._raw_temp_is_valid(int(self._data[var])):
             return round((int(self._data[var]) - 320) / 18, 1)
+        return self._held_room_temp.get(thermostat)
 
     def get_min_limit(self, thermostat):
         var = thermostat + '_minimum_setpoint'
@@ -1764,8 +1823,12 @@ class UponorStateProxy:
         if var in self._data and self._data[var] == "1":
             return STATUS_ERROR_TAMPER
         var = thermostat + '_room_temperature'
-        if var in self._data and int(self._data[var]) > TOO_HIGH_TEMP_LIMIT:
-            return STATUS_ERROR_TOO_HIGH_TEMP
+        if var in self._data and not self._raw_temp_is_valid(int(self._data[var])):
+            # Placeholder without a held last value (or hold window exhausted).
+            # While _held_room_temp still has a reading we treat the glitch as
+            # OK so graphs and automations do not see a one-poll api_error (#44).
+            if thermostat not in self._held_room_temp:
+                return STATUS_ERROR_TOO_HIGH_TEMP
         # A warning, so last: the thermostat is still being heard.
         if self._data.get(thermostat + '_stat_rf_low_sig_warning') == "1":
             return STATUS_WARNING_RF_LOW_SIGNAL
@@ -1937,6 +2000,7 @@ class UponorStateProxy:
         self._outage_logged = False
         self._track_controller_links(now)
         self._track_thermostat_contact(now)
+        self._update_temperature_holds()
 
         # Everything below works on a response that has already arrived.
         # It is kept out of the failure path on purpose: an error here used

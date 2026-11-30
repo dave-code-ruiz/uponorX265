@@ -126,6 +126,12 @@ FLAG_DEFAULTS = {
 TOO_HIGH_TEMP_LIMIT = 4508
 DEFAULT_TEMP = 20
 
+# Consecutive polls with placeholder room/average temperature (32767) to
+# tolerate before reporting no reading / api_error. A single bad poll is
+# common while the gateway and controller stay healthy (issue #44); a real
+# sensor fault still surfaces after this window.
+INVALID_TEMP_HOLD_POLLS = 2
+
 # Floor temperature limits, in Celsius: (lowest, highest) each may be set to.
 # These are Uponor's own ranges - thermostat settings menus 05 (high) and 06
 # (low), identical in the Smatrix Wave Pulse and Base Pulse manuals - not
