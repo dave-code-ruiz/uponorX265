@@ -19,11 +19,10 @@ from homeassistant.config_entries import SOURCE_DHCP
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.uponorx265 import _register_gateway_devices
 from custom_components.uponorx265.const import DOMAIN
-from tests.helpers import make_state_proxy
+from tests.helpers import MockConfigEntry, make_state_proxy
 
 UNIQUE_ID = "uponorx265_uponor"
 MAC = "AA:BB:CC:DD:EE:FF"

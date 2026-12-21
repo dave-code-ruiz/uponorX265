@@ -10,9 +10,9 @@ it isn't fooled by an id it's never seen before.
 """
 
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.uponorx265 import DOMAIN, _migrate_gateway_device_id
+from tests.helpers import MockConfigEntry
 
 UNIQUE_ID = "uponorx265_test"
 HOST_ID = "101683"  # "10.1.6.83".replace('.', '')

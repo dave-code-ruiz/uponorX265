@@ -4,5 +4,5 @@
 *.pyc
 .ignore_these/
 ARCHITECTURE_sv.md
-.venv/
+.venv*/
 .pytest_cache/

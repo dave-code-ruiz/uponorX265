@@ -15,10 +15,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.uponorx265 import async_setup_entry
 from custom_components.uponorx265.const import CONF_INSTALLER_SETTINGS, DOMAIN
+from tests.helpers import MockConfigEntry
 
 UNIQUE_ID = "uponorx265_test"
 CONTROLLER_ID = "419524869"

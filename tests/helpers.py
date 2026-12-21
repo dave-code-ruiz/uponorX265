@@ -3,7 +3,16 @@
 from unittest.mock import AsyncMock
 
 from homeassistant.helpers.storage import Store
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+# Two test harnesses ship the same MockConfigEntry. pytest-homeassistant (Home
+# Assistant's own package) is what the suite runs on. The HA 2026.8 CI leg needs
+# pytest-homeassistant-custom-component instead, because the official package
+# has no release that old. Test files import it from here so they don't care
+# which one is installed. Keep only the first import once that leg goes.
+try:
+    from pytest_homeassistant.common import MockConfigEntry
+except ImportError:
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.uponorx265 import UponorStateProxy
 from custom_components.uponorx265.const import DOMAIN, STORAGE_KEY, STORAGE_VERSION

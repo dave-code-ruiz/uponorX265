@@ -15,14 +15,18 @@ deletes it before platform setup, and hands what the user had put on it to
 replacement once the platforms have registered one.
 """
 
-from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.helpers import (
+    area_registry as ar,
+    entity_registry as er,
+    label_registry as lr,
+)
 
 from custom_components.uponorx265 import (
     _remove_stale_installer_mode_entities,
     _restore_installer_mode_customizations,
 )
 from custom_components.uponorx265.const import CONF_INSTALLER_SETTINGS, DOMAIN
+from tests.helpers import MockConfigEntry
 
 UNIQUE_ID = "uponorx265_test"
 
@@ -153,6 +157,9 @@ async def test_customizations_follow_the_feature_across_the_toggle(hass):
     """Everything the user put on the read-only row lands on the writable one."""
     entry = _entry(hass, True)
     reg = er.async_get(hass)
+    # HA 2026.12 refuses an area or label that is not in its registry.
+    area = ar.async_get(hass).async_create("Cellar")
+    label = lr.async_get(hass).async_create("Heating")
     unique_id = f"{UNIQUE_ID}_c1id_relay_config"
     stale = reg.async_get_or_create(
         "sensor", DOMAIN, unique_id, suggested_object_id="cellar_relays", config_entry=entry
@@ -161,8 +168,8 @@ async def test_customizations_follow_the_feature_across_the_toggle(hass):
         stale.entity_id,
         name="Cellar relays",
         icon="mdi:electric-switch",
-        area_id="cellar",
-        labels={"heating"},
+        area_id=area.id,
+        labels={label.label_id},
         aliases={"the relays"},
         hidden_by=er.RegistryEntryHider.USER,
     )
@@ -179,8 +186,8 @@ async def test_customizations_follow_the_feature_across_the_toggle(hass):
     assert restored.entity_id == "select.cellar_relays"
     assert restored.name == "Cellar relays"
     assert restored.icon == "mdi:electric-switch"
-    assert restored.area_id == "cellar"
-    assert restored.labels == {"heating"}
+    assert restored.area_id == area.id
+    assert restored.labels == {label.label_id}
     assert restored.aliases == {"the relays"}
     assert restored.hidden_by is er.RegistryEntryHider.USER
     assert reg.async_get(replacement.entity_id) is None
@@ -219,8 +226,9 @@ async def test_an_existing_replacement_keeps_its_own_customizations(hass):
     entry = _entry(hass, True)
     reg = er.async_get(hass)
     unique_id = f"{UNIQUE_ID}_c1id_relay_config"
+    area = ar.async_get(hass).async_create("Cellar")
     stale = reg.async_get_or_create("sensor", DOMAIN, unique_id, config_entry=entry)
-    reg.async_update_entity(stale.entity_id, name="Stale name", area_id="cellar")
+    reg.async_update_entity(stale.entity_id, name="Stale name", area_id=area.id)
     live = reg.async_get_or_create("select", DOMAIN, unique_id, config_entry=entry)
     reg.async_update_entity(live.entity_id, name="The name I actually use")
 

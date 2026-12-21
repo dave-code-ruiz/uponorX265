@@ -26,7 +26,6 @@ from test code raises outright.
 
 import pytest
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 import custom_components.uponorx265.helper as uponor_helper
 from custom_components.uponorx265 import DOMAIN, _register_gateway_devices
@@ -34,7 +33,7 @@ from custom_components.uponorx265.helper import (
     _async_get_device_by_identifier,
     _async_get_devices_by_connection,
 )
-from tests.helpers import make_state_proxy
+from tests.helpers import MockConfigEntry, make_state_proxy
 
 UNIQUE_ID = "uponorx265_test"
 GATEWAY_ID = "AABBCCDDEEFF"

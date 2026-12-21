@@ -9,10 +9,10 @@ async_reload() also handles on its own.
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.config_entries import ConfigEntryState
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.uponorx265 import async_update_options
 from custom_components.uponorx265.const import DOMAIN
+from tests.helpers import MockConfigEntry
 
 
 def _entry(hass, state):

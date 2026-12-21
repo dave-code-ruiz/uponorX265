@@ -11,10 +11,10 @@ is still loaded.
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.config_entries import ConfigEntryState
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.uponorx265 import async_unload_entry
 from custom_components.uponorx265.const import DOMAIN
+from tests.helpers import MockConfigEntry
 
 # Spelled out rather than imported, so this pins the behaviour the services
 # are expected to have and not whatever list the module happens to define.

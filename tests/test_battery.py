@@ -24,13 +24,12 @@ from homeassistant.const import CONF_HOST, STATE_OFF, STATE_ON, STATE_UNAVAILABL
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 import homeassistant.util.dt as dt_util
 
 from custom_components.uponorx265.binary_sensor import UponorBatterySensor
 from custom_components.uponorx265.const import DOMAIN, STORAGE_KEY, STORAGE_VERSION
-from tests.helpers import make_state_proxy
+from tests.helpers import MockConfigEntry, make_state_proxy
 
 UNIQUE_ID = "uponorx265_test"
 HOST = "192.168.1.10"

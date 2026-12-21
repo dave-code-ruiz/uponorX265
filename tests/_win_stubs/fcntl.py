@@ -1,9 +1,11 @@
 """Minimal Windows stub for the POSIX-only stdlib `fcntl` module.
 
 `homeassistant.runner` does `import fcntl` at module scope (it uses
-`fcntl.flock` for its single-instance lock file), and
-`pytest_homeassistant_custom_component.patch_time` imports `runner` at module
-scope in turn. That makes the pytest plugin unimportable on Windows, so pytest
+`fcntl.flock` for its single-instance lock file), and the pytest plugin's
+`patch_time` module (`pytest_homeassistant.patch_time`, or
+`pytest_homeassistant_custom_component.patch_time` in the HA 2026.8 venv)
+imports `runner` at module scope in turn. That makes the pytest plugin
+unimportable on Windows, so pytest
 dies while loading plugins, before a single test is collected.
 
 Nothing in this suite runs Home Assistant's CLI entrypoint, so the lock is
