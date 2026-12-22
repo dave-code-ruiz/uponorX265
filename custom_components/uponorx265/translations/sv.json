@@ -116,6 +116,10 @@
           "controller_io": "Skapa relay/IO-sensorer för styrenhet",
           "installer_settings": "Installatörsläge (reläer, bypass, pumpstyrning och golvtemperaturgränser)"
         }
+      },
+      "dial_models": {
+        "title": "Modeller för vredtermostater",
+        "description": "T-144 och T-145 identifierar sig likadant. Välj vilken modell varje vredtermostat är för att visa den som enhetens modell. Inget annat ändras."
       }
     }
   },
@@ -317,6 +321,15 @@
           "description": "Värdet du vill tilldela variabeln",
           "example": "0"
         }
+      }
+    }
+  },
+  "selector": {
+    "dial_model": {
+      "options": {
+        "unspecified": "T-144/T-145 (ej angivet)",
+        "t144": "T-144 (infälld)",
+        "t145": "T-145 (utanpåliggande)"
       }
     }
   }

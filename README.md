@@ -45,7 +45,10 @@ The setup wizard has four steps:
 4. **Rooms** — optionally rename each detected thermostat/room.
 
 The IP address and the step 3 options can be changed later via
-**Settings → Devices & Services → UponorX265 → Configure**. To rename a controller or room
+**Settings → Devices & Services → UponorX265 → Configure**. On Base Pulse systems with dial
+thermostats, a last page there lets you pick T-144 or T-145 for each one: the two report
+themselves identically, so the integration shows "T-144/T-145" until you do. The choice only
+changes the model shown on the device page. To rename a controller or room
 afterwards, rename its device in Home Assistant.
 
 ## If the gateway changes IP address
@@ -217,6 +220,7 @@ gateways:
         sw_version_raw: "12"
         sw_version: C
         detected_model: T-169
+        chosen_model: null
         has_humidity_control: 0
         has_humidity_sensor: true
         has_floor_temperature: false

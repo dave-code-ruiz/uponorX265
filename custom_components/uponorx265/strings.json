@@ -116,6 +116,10 @@
           "controller_io": "Create controller relay/IO sensors",
           "installer_settings": "Installer mode (relays, bypass, pump control and floor limits)"
         }
+      },
+      "dial_models": {
+        "title": "Dial thermostat models",
+        "description": "The T-144 and T-145 report themselves identically. Choose which one each dial thermostat is to show it as the device's model. This changes nothing else."
       }
     }
   },
@@ -318,6 +322,15 @@
     "dump_raw_data": {
       "name": "Dump Raw Data",
       "description": "Returns the complete raw data dictionary received from the gateway. Useful for inspecting all available variables and their current values."
+    }
+  },
+  "selector": {
+    "dial_model": {
+      "options": {
+        "unspecified": "T-144/T-145 (not specified)",
+        "t144": "T-144 (recessed)",
+        "t145": "T-145 (surface-mounted)"
+      }
     }
   }
 }

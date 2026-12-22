@@ -96,8 +96,9 @@ SERIES_CONTROLLER_MODELS = {
 # report what a unit is currently sensing, not what it is capable of - a
 # T-146 with no RH sensor and a T-169 sitting at 0% RH are indistinguishable
 # that way.
+BASE_DIAL_MODEL = "T-144/T-145"
 THERMOSTAT_MODELS = {
-    (SERIES_BASE, "0"): "T-144/T-145",
+    (SERIES_BASE, "0"): BASE_DIAL_MODEL,
     (SERIES_BASE, "1"): "T-143",
     (SERIES_BASE, "2"): "T-141",
     (SERIES_BASE, "3"): "T-146",
@@ -123,6 +124,12 @@ CONF_BINARY_SENSOR_VALVE = "binary_sensor_valve"
 CONF_SWITCH_SENSOR_AVG = "switch_sensor_avg"
 CONF_CONTROLLER_IO = "controller_io"
 CONF_INSTALLER_SETTINGS = "installer_settings"
+
+# Which of the two Base dials a thermostat is, as chosen in the options:
+# {thermostat serial number: option}. Changes the model shown, nothing else.
+CONF_DIAL_MODELS = "dial_models"
+DIAL_MODEL_UNSPECIFIED = "unspecified"
+DIAL_MODELS = {"t144": "T-144", "t145": "T-145"}
 
 # The documented default for every optional feature, matching the defaults the
 # config flow offers. Config entries created before the 1.1.5 refactor carry

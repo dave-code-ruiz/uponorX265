@@ -120,7 +120,7 @@ One file per HA domain; each reads `hass.data[unique_id]` for the state_proxy + 
 | [switch.py](custom_components/uponorx265/switch.py) | Away, cool mode, HA override (dial thermostats), auto-update, bypass (installer mode) |
 | [select.py](custom_components/uponorx265/select.py) | Relay configuration and pump management (writable, installer mode) |
 | [number.py](custom_components/uponorx265/number.py) | Floor temperature limits (writable, installer mode) |
-| [config_flow.py](custom_components/uponorx265/config_flow.py) | Setup wizard + options flow (host, controller names, room names, feature toggles) |
+| [config_flow.py](custom_components/uponorx265/config_flow.py) | Setup wizard (host, controller names, room names, feature toggles) + options flow (host, feature toggles, T-144/T-145 per Base dial) |
 
 ---
 
@@ -146,6 +146,7 @@ The suite is weighted towards regression coverage for bugs found during review r
 | [test_gateway_device_migration.py](tests/test_gateway_device_migration.py) | The gateway device migration finds the old device structurally, including after host-id drift |
 | [test_bypass_max_two.py](tests/test_bypass_max_two.py) | The max-2-bypass-zones-per-controller business rule, and that it's per-controller not global |
 | [test_thermostat_model_detection.py](tests/test_thermostat_model_detection.py) | Model lookup by series and hardware type, the dial check, and the signature cache behind both (placeholders neither used nor cached) |
+| [test_dial_model_options.py](tests/test_dial_model_options.py) | Picking T-144 or T-145 per Base dial in the options flow: shown on the device, kept by serial number, no effect on control |
 | [test_dial_detection_setup.py](tests/test_dial_detection_setup.py) | Issue #45 through real setup: a cache from 1.1.12 or earlier labelling a T-247 as a dial no longer blocks its setpoint, and a real dial still needs "HA controlled" |
 | [test_installer_mode_entity_cleanup.py](tests/test_installer_mode_entity_cleanup.py) | Toggling `installer_settings` removes the read-only/writable twin it replaces, scoped to its own config entry |
 | [test_installer_mode_setup_flow.py](tests/test_installer_mode_setup_flow.py) | The same, end to end through real platform setup — the restore pass depends on `async_forward_entry_setups()` having registered the replacement by the time it returns |
@@ -1662,7 +1663,9 @@ documented by Uponor. Confirmed on real systems so far: Wave `7`
 
 T-144 (recessed) and T-145 (surface-mounted) report the same values, and the app calls both T-145.
 The serial number does not separate them either: prefix `2691` was once taken to mean T-144, but
-two owners have a T-145 with it. **Anything not in the table returns `None`**: no model is better
+two owners have a T-145 with it. The user can pick one per dial in the options flow; the pick is
+stored in the config entry by serial number (`dial_models`), applies only while the unit is detected
+as a Base dial, and changes nothing but the model shown. **Anything not in the table returns `None`**: no model is better
 than a wrong one. Such units are logged at DEBUG with their signature, and `dump_hardware_info`
 exposes the same fields.
 

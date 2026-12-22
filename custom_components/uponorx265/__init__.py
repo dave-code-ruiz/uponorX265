@@ -23,6 +23,9 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import homeassistant.util.dt as dt_util
 
 from .const import (
+    BASE_DIAL_MODEL,
+    CONF_DIAL_MODELS,
+    DIAL_MODELS,
     DOMAIN,
     SIGNAL_UPONOR_STATE_UPDATE,
     SCAN_INTERVAL,
@@ -869,7 +872,8 @@ def _create_dump_hardware_handler(hass: HomeAssistant):
                     "hw_type_raw": proxy._data.get(thermostat + '_hw_type'),
                     "sw_version_raw": proxy._data.get(thermostat + '_sw_version'),
                     "sw_version": proxy.get_version(thermostat),
-                    "detected_model": str(proxy.get_thermostat_model(thermostat)),
+                    "detected_model": str(proxy.get_detected_model(thermostat)),
+                    "chosen_model": proxy.get_chosen_dial_model(thermostat),
                     "has_humidity_control": proxy.has_humidity_control(thermostat),
                     "has_humidity_sensor": proxy.has_humidity_sensor(thermostat),
                     "has_floor_temperature": proxy.has_floor_temperature(thermostat),
@@ -1482,6 +1486,22 @@ class UponorStateProxy:
         return self._cached_signatures().get(thermostat) or live
 
     def get_thermostat_model(self, thermostat):
+        """The model to show: the detected one, or the user's pick for a Base dial."""
+        return self.get_chosen_dial_model(thermostat) or self.get_detected_model(thermostat)
+
+    def get_chosen_dial_model(self, thermostat):
+        """T-144 or T-145 as picked in the options, or None.
+
+        The two cannot be told apart, so the user may say which it is. Kept by
+        serial number, and only applied while the thermostat reports itself as
+        a Base dial, so the pick never ends up on another unit.
+        """
+        if self.get_detected_model(thermostat) != BASE_DIAL_MODEL:
+            return None
+        chosen = self._config_entry.data.get(CONF_DIAL_MODELS, {})
+        return DIAL_MODELS.get(chosen.get(self.get_thermostat_id(thermostat)))
+
+    def get_detected_model(self, thermostat):
         """The thermostat's model, or None when it cannot be told.
 
         The Wave and Base ranges run in parallel and report the same codes, so
