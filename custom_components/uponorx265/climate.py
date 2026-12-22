@@ -66,12 +66,21 @@ class UponorClimate(UponorThermostatEntity, ClimateEntity):
         self._is_on = True
         self._update_power_state()
         self._attr_unique_id = f"{unique_instance_id}_{state_proxy.get_thermostat_id(thermostat)}_climate"
-        # The 'HA controlled' preset (local override) only exists on
-        # T-144/T-145 dial thermostats.
-        self._requires_local_override = state_proxy.requires_local_override(thermostat)
-        self._attr_preset_modes = [PRESET_COMFORT, PRESET_ECO, PRESET_AWAY]
+
+    @property
+    def _requires_local_override(self):
+        # Asked every time: on a cached start the entity is built before the
+        # thermostat has been heard from.
+        return self._state_proxy.requires_local_override(self._thermostat)
+
+    @property
+    def preset_modes(self):
+        # The 'HA controlled' preset (local override) only exists on dial
+        # thermostats.
+        modes = [PRESET_COMFORT, PRESET_ECO, PRESET_AWAY]
         if self._requires_local_override:
-            self._attr_preset_modes.append(PRESET_MANUAL)
+            modes.append(PRESET_MANUAL)
+        return modes
 
     def _update_power_state(self):
         temp_raw = self._state_proxy.get_setpoint_raw(self._thermostat)

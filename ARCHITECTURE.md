@@ -145,7 +145,8 @@ The suite is weighted towards regression coverage for bugs found during review r
 | [test_device_registration.py](tests/test_device_registration.py) | Gateway/controller devices exist before platform setup, regardless of `CONF_CREATE_CONTROLLERS` |
 | [test_gateway_device_migration.py](tests/test_gateway_device_migration.py) | The gateway device migration finds the old device structurally, including after host-id drift |
 | [test_bypass_max_two.py](tests/test_bypass_max_two.py) | The max-2-bypass-zones-per-controller business rule, and that it's per-controller not global |
-| [test_thermostat_model_detection.py](tests/test_thermostat_model_detection.py) | The `hwid`/serial-prefix model detection heuristic and its cache fallback |
+| [test_thermostat_model_detection.py](tests/test_thermostat_model_detection.py) | Model lookup by series and hardware type, the dial check, and the signature cache behind both (placeholders neither used nor cached) |
+| [test_dial_detection_setup.py](tests/test_dial_detection_setup.py) | Issue #45 through real setup: a cache from 1.1.12 or earlier labelling a T-247 as a dial no longer blocks its setpoint, and a real dial still needs "HA controlled" |
 | [test_installer_mode_entity_cleanup.py](tests/test_installer_mode_entity_cleanup.py) | Toggling `installer_settings` removes the read-only/writable twin it replaces, scoped to its own config entry |
 | [test_installer_mode_setup_flow.py](tests/test_installer_mode_setup_flow.py) | The same, end to end through real platform setup — the restore pass depends on `async_forward_entry_setups()` having registered the replacement by the time it returns |
 | [test_floor_limits.py](tests/test_floor_limits.py) | The floor temperature limits: decoded like every other temperature, created only for a thermostat with a floor probe, sensors or numbers by installer mode, and a write refused when it would cross the other limit |
@@ -159,7 +160,7 @@ Windows-specific: `tests/conftest.py` neutralises `pytest_socket.disable_socket(
 
 ## Functionality
 
-**Core function:** every physical thermostat becomes a `climate` entity with a target temperature, current temperature/humidity, HVAC mode (Heat/Cool + Off), and presets. Dial thermostats (T-144/T-145) require "HA controlled" mode (local override) before HA can control the setpoint.
+**Core function:** every physical thermostat becomes a `climate` entity with a target temperature, current temperature/humidity, HVAC mode (Heat/Cool + Off), and presets. Dial thermostats (T-144/T-145/T-165) require "HA controlled" mode (local override) before HA can control the setpoint.
 
 **Two-tier feature model**, driven by flags in the config entry:
 - `controller_io` → creates relay/IO sensors per controller (pump relay, boiler demand)
@@ -1586,7 +1587,7 @@ cust_C1_T1_Custom_Eco_Profile: '1'
 
 ## Supported hardware
 
-The integration supports the **Uponor Smatrix Wave Pulse (X-265)** and **Uponor Smatrix Base Pulse (X-245)** systems. The controller (X-265/X-245) is the gateway the integration speaks JNAP with. The thermostats become `climate` entities in HA; the dial models T-144/T-145 (see [const.py](custom_components/uponorx265/const.py) `DIAL_THERMOSTAT_MODELS`) require "HA controlled" mode for remote setpoint control.
+The integration supports the **Uponor Smatrix Wave Pulse (X-265)** and **Uponor Smatrix Base Pulse (X-245)** systems. The controller (X-265/X-245) is the gateway the integration speaks JNAP with. The thermostats become `climate` entities in HA; the dial models T-144/T-145/T-165 (see [Thermostat model identification](#thermostat-model-identification)) require "HA controlled" mode for remote setpoint control.
 
 ### Uponor Smatrix Wave Pulse (X-265)
 
@@ -1639,31 +1640,44 @@ series, then read the thermostat's own hardware type within it.
 2. Failing that, `C?_hardware_type`: `1` → Wave, `0` → Base. Agrees with the firmware name on
    every system observed.
 
-**Step 2 — the model** (`_detect_thermostat_model()`), keyed on `(series, C?_T?_hw_type)`:
+**Step 2 — the model** (`get_thermostat_model()`), keyed on `(series, C?_T?_hw_type)` in
+[const.py](custom_components/uponorx265/const.py) `THERMOSTAT_MODELS`:
 
-| series | `hw_type` | model | evidence |
-|---|---|---|---|
-| Wave | `7` | T-169 | owner-confirmed, [issue #36](https://github.com/dave-code-ruiz/uponorX265/issues/36) (16 units); second Wave system in `homey-uponor` `examples/output_3.json` |
-| Base | `3` | T-146 | `homey-uponor` `examples/output_1.json`; matches the owner-confirmed T-146 profile in [issue #29](https://github.com/dave-code-ruiz/uponorX265/issues/29) |
+| `hw_type` | Base | Wave |
+|---|---|---|
+| `0` | T-144/T-145 | T-165 |
+| `1` | T-143 | T-163 |
+| `2` | T-141 | T-161 |
+| `3` | T-146 | T-166 |
+| `4` | T-147 | T-167 |
+| `6` | T-148 | T-168 |
+| `7` | T-149 | T-169 |
+| `8` | T-247 | T-267 |
 
-`thermostat_type == 0` is the dial family. T-144 and T-145 share both `thermostat_type` and
-`hw_type`, so the serial number is still the only thing separating them: prefix `269` with last
-digit `1` = T-144, everything else on a **Base** system = T-145 (the same thing Uponor's own app
-appears to do when it cannot tell). That rule is field-confirmed on Base units only, so it is not
-applied to a Wave system — a Wave dial (T-165) has never been observed and reports no model
-rather than borrowing a Base label.
+This is the table Uponor's own app uses (Smatrix Pulse 2 for Android, 1.0.5); it is not
+documented by Uponor. Confirmed on real systems so far: Wave `7`
+([issue #36](https://github.com/dave-code-ruiz/uponorX265/issues/36)), Base `0` and `3`
+([issue #29](https://github.com/dave-code-ruiz/uponorX265/issues/29)) and Base `8`
+([issue #45](https://github.com/dave-code-ruiz/uponorX265/issues/45)).
 
-**Anything not in the table returns `None`.** A device with no model shown is strictly better
-than one confidently mislabelled: before this, every `thermostat_type == 2` unit on every system
-was reported as T-146, including sixteen T-169s. Unrecognised units are logged at DEBUG with
-their full signature (series, `thermostat_type`, `hw_type`, serial prefix, capability flags) so
-they can be reported and mapped. `dump_hardware_info` exposes the same fields as a service
-response.
+T-144 (recessed) and T-145 (surface-mounted) report the same values, and the app calls both T-145.
+The serial number does not separate them either: prefix `2691` was once taken to mean T-144, but
+two owners have a T-145 with it. **Anything not in the table returns `None`**: no model is better
+than a wrong one. Such units are logged at DEBUG with their signature, and `dump_hardware_info`
+exposes the same fields.
 
-> **These codes are not documented by Uponor.** The table is derived from field data across five
-> systems; no public source maps them. Two combinations are pinned by owner confirmation, and the
-> RH-bearing Base models (T-148/T-149) and the remaining Wave models (T-165/T-166/T-168) have
-> never been observed and are deliberately absent.
+**Dial or not** (`requires_local_override()`) is decided separately, by `thermostat_type == 0` with
+`hw_type` `0`, `1` (the public model, whose dial is under the cover) or missing. It never depends on
+the model label, because a wrong answer makes Home Assistant refuse to set the temperature. The
+climate entity asks on every use rather than once when it is created.
+
+**What is cached** is the raw signature (`series`, `thermostat_type`, `hw_type`), never a label.
+1.1.12 and earlier cached labels and kept them for good once live detection returned nothing, so
+units mislabelled as dials stayed that way across restarts (issue #45). The first start after
+updating from such a version waits for one poll before building entities; if it fails, setup carries
+on from the cache and the next poll corrects it. A signature is not cached, and the cached one is
+preferred, while the controller or the thermostat is out of contact or the thermostat's
+`sw_version` is `0`: a slot that has not been heard from is all zeros, which otherwise reads as a dial.
 
 Model detection is **not** keyed on humidity or floor-temperature readings. `has_humidity_sensor()`
 is `C?_T?_rh != 0` and `has_floor_temperature()` is `C?_T?_external_temperature != 32767` — both

@@ -87,7 +87,7 @@ One climate entity per thermostat.
 | Feature | Description |
 |---|---|
 | Current temperature | Room temperature from the thermostat sensor |
-| Target temperature | Settable from HA — on T-144/T-145 dial thermostats only in the **HA controlled** preset |
+| Target temperature | Settable from HA — on T-144/T-145/T-165 dial thermostats only in the **HA controlled** preset |
 | HVAC mode | Heat or Cool (following the system-wide mode), or Off |
 | Presets | See below |
 
@@ -98,13 +98,13 @@ One climate entity per thermostat.
 | Comfort | Normal operation |
 | ECO | The room is in ECO — from its scheduled ECO profile, or Temporary ECO in the mobile app |
 | Away | System-wide forced ECO is on (the Away switch) |
-| HA controlled | T-144/T-145 dial thermostats only — HA sets the target temperature instead of the dial |
+| HA controlled | T-144/T-145/T-165 dial thermostats only — HA sets the target temperature instead of the dial |
 
 Choosing a preset from Home Assistant acts on the whole system, not just that room: **ECO**
 and **Away** both turn on forced ECO for every thermostat (the same as the Away switch), and
 **Comfort** turns it off for every thermostat.
 
-**Dial thermostats (T-144/T-145):** the physical dial is in control unless the preset is
+**Dial thermostats (T-144/T-145/T-165):** the physical dial is in control unless the preset is
 **HA controlled**. Setting a target temperature from HA in any other preset is rejected with an
 error explaining why, and the displayed temperature is refreshed from the controller.
 Switching away from **HA controlled** immediately re-polls the controller so HA shows the
@@ -124,7 +124,7 @@ turning it on.
 | Away | Gateway | Activates away/ECO mode for all thermostats |
 | Automatic firmware update | Gateway | Enables automatic firmware updates on the R-208 module |
 | Cooling mode | Gateway | Switches the entire system between heating and cooling mode (only shown if cooling is available) |
-| HA controlled (per room) | Thermostat | T-144/T-145 dial thermostats only — toggles HA temperature control (mirrors the HA controlled preset) |
+| HA controlled (per room) | Thermostat | T-144/T-145/T-165 dial thermostats only — toggles HA temperature control (mirrors the HA controlled preset) |
 | Included in average (per room) | Thermostat | Toggles whether the thermostat contributes to the controller's average room temperature (enabled in setup, default: off) |
 | Bypass (per room) | Controller | Enables bypass for a room — max 2 active per controller (installer mode only) |
 

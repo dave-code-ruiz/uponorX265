@@ -63,7 +63,7 @@ CACHED_META = {
     "ids": {"C1_T1": THERMOSTAT_ID},
     "controllers": ["C1"],
     "controller_ids": {"C1": CONTROLLER_ID},
-    "models": {"C1_T1": "T-169"},
+    "signatures": {"C1_T1": {"series": "wave", "thermostat_type": "2", "hw_type": "7"}},
     "rooms": {"C1_T1": "Kitchen"},
 }
 

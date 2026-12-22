@@ -66,7 +66,7 @@ async def test_cached_startup_leaves_metadata_blank(hass):
         "controller_ids": {"C1": CONTROLLER_ID},
         "thermostats": ["C1_T1"],
         "ids": {"C1_T1": THERMOSTAT_ID},
-        "models": {"C1_T1": "T-169"},
+        "signatures": {"C1_T1": {"series": "wave", "thermostat_type": "2", "hw_type": "7"}},
     }
 
     _register_gateway_devices(hass, proxy._config_entry, UNIQUE_ID, proxy)
@@ -92,7 +92,7 @@ async def test_refresh_fills_in_metadata_once_live_data_arrives(hass):
         "controller_ids": {"C1": CONTROLLER_ID},
         "thermostats": ["C1_T1"],
         "ids": {"C1_T1": THERMOSTAT_ID},
-        "models": {"C1_T1": "T-169"},
+        "signatures": {"C1_T1": {"series": "wave", "thermostat_type": "2", "hw_type": "7"}},
     }
 
     _register_gateway_devices(hass, proxy._config_entry, UNIQUE_ID, proxy)
@@ -131,7 +131,7 @@ async def test_refresh_does_not_blank_a_value_it_cannot_resolve(hass):
 
     # A degraded response: the thermostat rows are gone from _data, but the
     # cached id keeps the device addressable.
-    proxy._storage_metadata = {"ids": {"C1_T1": THERMOSTAT_ID}, "models": {}}
+    proxy._storage_metadata = {"ids": {"C1_T1": THERMOSTAT_ID}, "signatures": {}}
     for key in ("C1_T1_thermostat_type", "C1_T1_hw_type", "C1_T1_sw_version"):
         proxy._data.pop(key)
 

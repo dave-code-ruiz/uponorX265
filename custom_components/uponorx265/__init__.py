@@ -50,7 +50,6 @@ from .const import (
     INVALID_TEMP_HOLD_POLLS,
     DEFAULT_TEMP,
     DEVICE_MANUFACTURER,
-    DIAL_THERMOSTAT_MODELS,
     FLAG_DEFAULTS,
     CONTROLLER_FIRMWARE_SERIES,
     CONTROLLER_HARDWARE_SERIES,
@@ -407,7 +406,8 @@ def _refresh_device_metadata(
     On a cached startup the first update is dispatched as a background task,
     so platform setup - and every `device_info` evaluated by it - runs against
     an empty `_data`. Values with a cached fallback survive that: the
-    thermostat model is persisted in the discovery metadata, so it resolves.
+    thermostat signature is persisted in the discovery metadata, so the model
+    resolves.
     Everything read straight from `_data` resolves to None, and stays None for
     the whole session, because `device_info` is only consulted when an entity
     is added. That is what leaves the controller model and every firmware
@@ -431,7 +431,11 @@ def _refresh_device_metadata(
 
         updates = {}
         model = state_proxy.get_thermostat_model(thermostat)
-        if model is not None and model != device.model:
+        # A thermostat that is identified but has no known model loses any
+        # label an earlier version put there; one that is not leaves it alone.
+        if model != device.model and (
+            model is not None or state_proxy.get_thermostat_signature(thermostat)
+        ):
             updates["model"] = model
         sw_version = state_proxy.get_version(thermostat)
         if sw_version is not None and sw_version != device.sw_version:
@@ -450,7 +454,8 @@ def _remove_unsupported_local_override_entities(hass: HomeAssistant, config_entr
     stale_unique_ids = {
         f"{unique_instance_id}_{state_proxy.get_thermostat_id(thermostat)}_local_override"
         for thermostat in thermostats
-        if not state_proxy.requires_local_override(thermostat)
+        if state_proxy.get_thermostat_signature(thermostat)
+        and not state_proxy.requires_local_override(thermostat)
     }
     for entry in entity_registry.async_entries_for_config_entry(ent_reg, config_entry.entry_id):
         if entry.domain == "switch" and entry.unique_id in stale_unique_ids:
@@ -648,7 +653,13 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):
 
     thermostats = state_proxy.get_cached_thermostats()
     started_from_cache = bool(thermostats)
-    if started_from_cache:
+    if started_from_cache and not state_proxy.has_cached_signatures():
+        # The first start after updating from 1.1.12 or earlier, whose cached
+        # model labels cannot be trusted (issue #45). Wait for one poll, so
+        # the entities are built from what the thermostats are. If it fails,
+        # carry on from the cache as usual; the next poll puts it right.
+        await state_proxy.async_update()
+    elif started_from_cache:
         hass.async_create_task(state_proxy.async_update())
     else:
         # Raises ConfigEntryNotReady when the gateway does not answer: with
@@ -1359,12 +1370,16 @@ class UponorStateProxy:
                         if (room_name := self._get_room_name_from_data(thermostat))
                     },
                 },
-                "models": {
-                    **self._storage_metadata.get("models", {}),
+                # What each thermostat reported about itself, not the model
+                # derived from it: a cached label outlives the rule that
+                # produced it (issue #45).
+                "signatures": {
+                    **self._cached_signatures(),
                     **{
-                        thermostat: model
+                        thermostat: signature
                         for thermostat in thermostats
-                        if (model := self._detect_thermostat_model(thermostat))
+                        if self._is_signature_reliable(thermostat)
+                        and (signature := self._read_signature(thermostat))
                     },
                 },
                 "humidity": list(dict.fromkeys(
@@ -1423,70 +1438,75 @@ class UponorStateProxy:
             return cached_ids[thermostat]
         return thermostat
 
-    def get_thermostat_model(self, thermostat):
-        model = self._detect_thermostat_model(thermostat)
-        if model is not None:
-            return model
-        # Fall back to the cached detection so the model (and the gating that
-        # depends on it) is available before the first live update.
-        return self._storage_metadata.get("models", {}).get(thermostat)
+    def has_cached_signatures(self):
+        """False for a cache written by 1.1.12 or earlier."""
+        return isinstance(self._storage_metadata.get("signatures"), dict)
 
-    def _detect_thermostat_model(self, thermostat):
-        """Identify a thermostat from its hardware type within the product series.
+    def _cached_signatures(self):
+        return self._storage_metadata["signatures"] if self.has_cached_signatures() else {}
 
-        The two Smatrix ranges run in parallel (T-146<->T-166, T-148<->T-168,
-        T-149<->T-169) and report the same `_thermostat_type`, so that value
-        alone cannot name a model - every `_thermostat_type == 2` unit used to
-        be reported as T-146, including the sixteen T-169s that prompted
-        issue #36. `_hw_type` does separate them once the series is known.
-
-        Reference ranges, from the product documentation:
-          Base Pulse (X-245): T-141 T-143 T-144 T-145 T-146 T-148 T-149
-          Wave Pulse (X-265): T-161 T-162 T-163 T-165 T-166 T-168 T-169
-
-        Only combinations actually observed on a system whose models were
-        confirmed by its owner appear in THERMOSTAT_MODELS. Anything else
-        returns None - the raw hardware type is a device class, not a model
-        id, and reporting no model beats reporting a wrong one.
-        """
-        var = thermostat + '_thermostat_type'
-        if var not in self._data:
+    def _read_signature(self, thermostat):
+        """The values identifying this thermostat in the last poll, or None."""
+        thermostat_type = self._data.get(thermostat + '_thermostat_type')
+        if thermostat_type is None:
             return None
-        hwid = int(self._data[var])
-
-        if hwid == 0:
-            # The dial family. T-144 and T-145 report the same hardware id and
-            # the same _hw_type, so the serial prefix is still the only thing
-            # separating them. This rule is field-confirmed on Base units
-            # only; a Wave T-165 has never been observed, so it is left to
-            # fall through to the series/hw_type lookup below rather than
-            # being labelled from Base data.
-            sn = self.get_thermostat_id(thermostat)[:4]
-            prodk = sn[:3]
-            mod = sn[-1:]
-            if self.get_product_series(thermostat.split('_')[0]) != SERIES_WAVE:
-                if prodk == "269" and mod == "1":
-                    return 'T-144'
-                # Every other Base dial defaults to T-145 - Uponor's own app
-                # appears to do the same when it cannot tell either.
-                return 'T-145'
-
-        series = self.get_product_series(thermostat.split('_')[0])
         hw_type = self._data.get(thermostat + '_hw_type')
-        if series is not None and hw_type is not None:
-            model = THERMOSTAT_MODELS.get((series, str(hw_type)))
-            if model is not None:
-                return model
+        return {
+            "series": self.get_product_series(thermostat.split('_')[0]),
+            "thermostat_type": str(thermostat_type),
+            "hw_type": None if hw_type is None else str(hw_type),
+        }
 
-        _LOGGER.debug(
-            "Unrecognised thermostat %s: series=%s thermostat_type=%s hw_type=%s "
-            "sn_start=%s rh=%s floor=%s public=%s sensor_only=%s - reporting no "
-            "model. Please attach this line to a report so it can be mapped.",
-            thermostat, series, hwid, hw_type, self.get_thermostat_id(thermostat)[:4],
-            self.has_humidity_sensor(thermostat), self.has_floor_temperature(thermostat),
-            self.is_public_device(thermostat), self.is_sensor_only(thermostat),
+    def _is_signature_reliable(self, thermostat):
+        """Whether the last poll describes the thermostat rather than a placeholder.
+
+        A dial is all zeros, which is also what a slot holds when nothing has
+        been heard from its thermostat. A real dial still reports a firmware
+        version; Uponor's app makes the same distinction.
+        """
+        return (
+            not self.is_controller_lost(thermostat.split('_')[0])
+            and not self.is_thermostat_contact_lost(thermostat)
+            and str(self._data.get(thermostat + '_sw_version')) != "0"
         )
-        return None
+
+    def get_thermostat_signature(self, thermostat):
+        """What identifies this thermostat: {series, thermostat_type, hw_type}, or None.
+
+        Cached, so that the model and the dial check are available before the
+        first poll, and stay put while the readings are placeholders.
+        """
+        live = self._read_signature(thermostat)
+        if live is not None and self._is_signature_reliable(thermostat):
+            return live
+        return self._cached_signatures().get(thermostat) or live
+
+    def get_thermostat_model(self, thermostat):
+        """The thermostat's model, or None when it cannot be told.
+
+        The Wave and Base ranges run in parallel and report the same codes, so
+        the model is looked up by series and hardware type together (issue
+        #36). Nothing may depend on the label being right: whether the
+        thermostat is a dial is decided by requires_local_override().
+        """
+        signature = self.get_thermostat_signature(thermostat)
+        if signature is None:
+            return None
+        hw_type = signature["hw_type"]
+        if signature["thermostat_type"] == "0":
+            # Not every dump of a dial includes the hardware type.
+            hw_type = hw_type or "0"
+        elif hw_type == "0":
+            # The app gives this combination no model name.
+            hw_type = None
+        model = THERMOSTAT_MODELS.get((signature["series"], hw_type))
+        if model is None:
+            _LOGGER.debug(
+                "Unrecognised thermostat %s: %s sn_start=%s - reporting no model. "
+                "Please attach this line to a report so it can be mapped.",
+                thermostat, signature, self.get_thermostat_id(thermostat)[:4],
+            )
+        return model
 
     def get_model(self):
         return "R-208"
@@ -1762,7 +1782,20 @@ class UponorStateProxy:
         return int(self._data[var]) * mode
 
     def requires_local_override(self, thermostat):
-        return self.get_thermostat_model(thermostat) in DIAL_THERMOSTAT_MODELS
+        """Whether a dial on the thermostat sets the temperature.
+
+        Such a thermostat takes a setpoint from here only while local override
+        is on; every other one takes it directly. Decided by what the
+        thermostat reports, never by its model label (issue #45). Hardware
+        type 1 is the public model, whose dial is under the cover: Uponor's
+        app offers it the override too.
+        """
+        signature = self.get_thermostat_signature(thermostat)
+        return (
+            signature is not None
+            and signature["thermostat_type"] == "0"
+            and signature["hw_type"] in (None, "0", "1")
+        )
 
     def get_local_override(self, thermostat):
         var = thermostat + '_pub_setpoint_override'
