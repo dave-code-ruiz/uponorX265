@@ -32,13 +32,12 @@ from homeassistant.config_entries import SOURCE_DHCP
 from homeassistant.const import ATTR_DEVICE_ID, CONF_HOST
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 import custom_components.uponorx265 as uponorx265
 from custom_components.uponorx265 import _resolve_target_proxies
 from custom_components.uponorx265.const import DOMAIN
 from custom_components.uponorx265.helper import _device_config_entry_ids
-from tests.helpers import make_state_proxy
+from tests.helpers import MockConfigEntry, make_state_proxy
 
 PACKAGE_DIR = Path(uponorx265.__file__).parent
 

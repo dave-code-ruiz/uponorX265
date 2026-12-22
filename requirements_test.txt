@@ -1,15 +1,15 @@
-# Floating rather than pinned: the integration itself is clean on current HA.
+# pytest-homeassistant is Home Assistant's own test package. Each release pins
+# the matching homeassistant release, so leaving it unpinned means every fresh
+# install, and every nightly CI run, tests against the newest Home Assistant.
 #
-# This was pinned to 0.13.357 (HA 2026.8.3) while the integration still called
-# `device_registry.async_get_device`, which HA 2026.9 promotes from a
-# deprecation warning to a hard RuntimeError. Those calls now go through the
-# compat shims in custom_components/uponorx265/helper.py, so the suite is
-# green on the 2026.9 betas.
+# The bluetooth extra is required even though this integration has no
+# Bluetooth code. The plugin's autouse mock_bluetooth_adapters fixture patches
+# habluetooth for every test. Without the extra, pip takes whatever habluetooth
+# homeassistant's loose requirement allows, and habluetooth 10 made every test
+# error at setup. The extra pins the version that HA release ships with.
 #
-# One consequence: the three tests in tests/test_ha_compat_shims.py cover the
-# pre-2026.8 fallback branches by calling the deprecated APIs on purpose, and
-# 2026.9 raises on those, so they skip themselves there. Run the suite against
-# HA 2026.8 as well if you change the shims - see tests/README.md.
-pytest-homeassistant-custom-component
-pytest-asyncio
+# Never install pytest-homeassistant-custom-component alongside this package:
+# the two supply overlapping fixtures. The HA 2026.8 compat run uses
+# requirements_test_ha2026_8.txt in its own venv - see tests/README.md.
+pytest-homeassistant[bluetooth]
 tzdata; sys_platform == "win32"

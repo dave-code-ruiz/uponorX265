@@ -1,0 +1,15 @@
+# Only for the HA 2026.8 compat run - see tests/README.md.
+#
+# HA 2026.8 is the newest core that still executes the pre-2026.8 registry
+# fallbacks in helper.py instead of raising on them, so it is the only place
+# tests/test_ha_compat_shims.py runs rather than skipping.
+#
+# pytest-homeassistant (requirements_test.txt) has no release older than
+# HA 2026.11, so this stays on pytest-homeassistant-custom-component, which is
+# no longer maintained. 0.13.357 pins HA 2026.8.3.
+pytest-homeassistant-custom-component==0.13.357
+# Its autouse mock_bluetooth_adapters fixture patches
+# habluetooth.util.recover_adapter, which habluetooth 10 removed, and nothing
+# else bounds habluetooth.
+habluetooth<10
+tzdata; sys_platform == "win32"

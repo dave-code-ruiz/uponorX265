@@ -30,7 +30,6 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.uponorx265 import _register_gateway_devices
 from custom_components.uponorx265.const import DOMAIN, STORAGE_KEY, STORAGE_VERSION
@@ -39,7 +38,7 @@ from custom_components.uponorx265.helper import (
     UponorThermostatEntity,
     _via_device_info,
 )
-from tests.helpers import make_state_proxy
+from tests.helpers import MockConfigEntry, make_state_proxy
 
 UNIQUE_ID = "uponorx265_test"
 HOST = "192.168.1.10"

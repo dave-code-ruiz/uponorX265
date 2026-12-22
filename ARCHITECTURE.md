@@ -126,12 +126,14 @@ One file per HA domain; each reads `hass.data[unique_id]` for the state_proxy + 
 
 ## Testing
 
-A `pytest` suite lives under [tests/](tests/), using `pytest-homeassistant-custom-component` for a real (in-memory) `hass` instance — the JNAP client is always mocked, no real network calls are made. Run with:
+A `pytest` suite lives under [tests/](tests/), using Home Assistant's own `pytest-homeassistant` package for a real (in-memory) `hass` instance — the JNAP client is always mocked, no real network calls are made. Run with:
 
 ```
 pip install -r requirements_test.txt
 pytest tests/ -v
 ```
+
+`requirements_test.txt` leaves `pytest-homeassistant` unpinned, and each of its releases pins the matching `homeassistant`, so a fresh install and the nightly CI run always test the newest HA. A second CI job runs the suite on HA 2026.8 to cover the compat fallbacks; see [tests/README.md](tests/README.md).
 
 `tests/helpers.py` provides `make_state_proxy()`, which builds a `UponorStateProxy` backed by a mocked `UponorJnap` client and a `hass`-backed `Store`, and `thermostat_data()` for constructing raw `_data` entries at a given setpoint/limits.
 
@@ -153,9 +155,9 @@ The suite is weighted towards regression coverage for bugs found during review r
 | [test_thermostat_contact.py](tests/test_thermostat_contact.py) | A controller losing contact with one thermostat: its repeated readings go unavailable while the climate entity stays, logged once each way, a repair worded for wireless, wired or unknown systems, and ignored while the controller itself is lost |
 | [test_battery.py](tests/test_battery.py) | The low-battery binary sensor: one per Wave thermostat and none on wired Base systems, built from the cache before the first poll (falling back on the cached model for a cache older than the battery list), following `_stat_battery_error`, and unavailable while the gateway or the thermostat is out of contact |
 
-Note on the storage-race test specifically: `pytest-homeassistant-custom-component`'s mocked `Store.async_save` never actually suspends (no executor read, no disk write), so without an explicit forced yield point (`asyncio.sleep(0)` injected into the mock) the test can pass "by accident" on platforms/schedulers where the mocked coroutines happen to run to completion sequentially anyway — masking a regression instead of catching it. The injected yield point makes the test deterministic regardless of platform.
+Note on the storage-race test specifically: the test harness's mocked storage never actually suspends (no executor read, no disk write), so without an explicit forced yield point (`asyncio.sleep(0)` injected into the mock) the test can pass "by accident" on platforms/schedulers where the mocked coroutines happen to run to completion sequentially anyway — masking a regression instead of catching it. The injected yield point makes the test deterministic regardless of platform.
 
-Windows-specific: `tests/conftest.py` neutralises `pytest_socket.disable_socket()`, which `pytest-homeassistant-custom-component` calls unconditionally before every test. On Windows, asyncio's event loop needs a real socketpair for its internal self-pipe, so blocking all sockets breaks fixture setup before any test code runs; since no test here makes real network calls anyway, this is safe to disable rather than fight.
+Windows-specific: `tests/conftest.py` neutralises `pytest_socket.disable_socket()`, which the Home Assistant pytest plugin calls unconditionally before every test. On Windows, asyncio's event loop needs a real socketpair for its internal self-pipe, so blocking all sockets breaks fixture setup before any test code runs; since no test here makes real network calls anyway, this is safe to disable rather than fight.
 
 ## Functionality
 

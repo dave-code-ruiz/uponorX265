@@ -24,10 +24,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.uponorx265 import async_setup_entry
 from custom_components.uponorx265.const import DOMAIN, STORAGE_KEY, STORAGE_VERSION
+from tests.helpers import MockConfigEntry
 
 UNIQUE_ID = "uponorx265_test"
 HOST = "192.168.1.10"

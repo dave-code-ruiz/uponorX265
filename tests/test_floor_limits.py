@@ -22,11 +22,10 @@ import pytest
 from homeassistant.const import CONF_HOST
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.uponorx265.const import CONF_INSTALLER_SETTINGS, DOMAIN
 from custom_components.uponorx265.number import FloorMaxLimitNumber, FloorMinLimitNumber
-from tests.helpers import make_state_proxy, raw_for
+from tests.helpers import MockConfigEntry, make_state_proxy, raw_for
 
 UNIQUE_ID = "uponorx265_test"
 HOST = "192.168.1.10"

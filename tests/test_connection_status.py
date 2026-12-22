@@ -28,7 +28,6 @@ from homeassistant.const import CONF_HOST, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.uponorx265 import async_setup_entry
 from custom_components.uponorx265.const import (
@@ -45,7 +44,7 @@ from custom_components.uponorx265.const import (
     UNAVAILABLE_THRESHOLD,
 )
 from custom_components.uponorx265.sensor import UponorGatewayStatusSensor
-from tests.helpers import make_state_proxy
+from tests.helpers import MockConfigEntry, make_state_proxy
 
 LOGGER = "custom_components.uponorx265"
 

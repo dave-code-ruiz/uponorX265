@@ -15,7 +15,6 @@ writes entry.options - and touches no registry.
 """
 
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.uponorx265 import _sync_entry_config
 from custom_components.uponorx265.const import (
@@ -28,6 +27,7 @@ from custom_components.uponorx265.const import (
     DOMAIN,
     FLAG_DEFAULTS,
 )
+from tests.helpers import MockConfigEntry
 
 UNIQUE_ID = "uponorx265_test"
 
