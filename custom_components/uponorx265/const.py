@@ -87,7 +87,7 @@ SERIES_CONTROLLER_MODELS = {
 # The table Uponor's own app uses (Smatrix Pulse 2 for Android, 1.0.5). Codes
 # that are absent - 5 has no name in the app either - resolve to None rather
 # than to a guess: an unknown model is better than a wrong one (issue #36).
-# Field-confirmed so far: Wave 7, Base 0, 3 and 8.
+# Field-confirmed so far: Wave 7, Base 0, 3, 7 and 8.
 #
 # The recessed T-144 and the surface-mounted T-145 report the same values, so
 # they share a label.

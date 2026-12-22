@@ -192,6 +192,28 @@ async def test_mixed_base_system_matches_uponors_app(hass):
     assert all(proxy._is_signature_reliable(thermostat) for thermostat in units)
 
 
+@pytest.mark.parametrize(("thermostats", "cached_label"), [
+    (("C1_T1", "C1_T2", "C1_T3", "C1_T4"), "T-146"),
+    (("C1_T1", "C1_T2", "C1_T4"), "T-145"),
+], ids=["gateway_1", "gateway_2"])
+async def test_t149s_that_were_cached_as_other_models(hass, thermostats, cached_label):
+    """skrrichter's dump in issue #45: two gateways, every thermostat a T-149.
+
+    The second gateway's were labelled T-145, so they refused setpoints."""
+    data = {"C1_hardware_type": "0"}
+    for thermostat in thermostats:
+        data[thermostat.replace("T", "thermostat") + "_id"] = "285500000"
+        data[f"{thermostat}_thermostat_type"] = "2"
+        data[f"{thermostat}_hw_type"] = "7"
+        data[f"{thermostat}_sw_version"] = "12"
+    proxy = make_state_proxy(hass, data=data)
+    proxy._storage_metadata = {"models": dict.fromkeys(thermostats, cached_label)}
+
+    for thermostat in thermostats:
+        assert proxy.get_thermostat_model(thermostat) == "T-149"
+        assert not proxy.requires_local_override(thermostat)
+
+
 # ---------------------------------------------------------------------------
 # Placeholders and the cache (issue #45)
 # ---------------------------------------------------------------------------

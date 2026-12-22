@@ -1657,7 +1657,7 @@ series, then read the thermostat's own hardware type within it.
 This is the table Uponor's own app uses (Smatrix Pulse 2 for Android, 1.0.5); it is not
 documented by Uponor. Confirmed on real systems so far: Wave `7`
 ([issue #36](https://github.com/dave-code-ruiz/uponorX265/issues/36)), Base `0` and `3`
-([issue #29](https://github.com/dave-code-ruiz/uponorX265/issues/29)) and Base `8`
+([issue #29](https://github.com/dave-code-ruiz/uponorX265/issues/29)), and Base `7` and `8`
 ([issue #45](https://github.com/dave-code-ruiz/uponorX265/issues/45)).
 
 T-144 (recessed) and T-145 (surface-mounted) report the same values, and the app calls both T-145.
