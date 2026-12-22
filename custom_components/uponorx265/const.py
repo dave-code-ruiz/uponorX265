@@ -37,10 +37,6 @@ STATUS_OFFLINE                  = 'offline'
 STATUS_ERROR_MAINCONTROLER_FAIL = 'comfail_main_controller'
 PRESET_MANUAL = 'ha_controlled'
 
-# Dial thermostats accept remote setpoint changes only while local override
-# is enabled; all other models accept them directly.
-DIAL_THERMOSTAT_MODELS = ("T-144", "T-145")
-
 # Product series. Smatrix Wave Pulse is wireless and built on the X-265
 # controller; Smatrix Base Pulse is a wired bus on the X-245. The two run
 # parallel thermostat ranges (T-146<->T-166, T-148<->T-168, T-149<->T-169)
@@ -88,20 +84,38 @@ SERIES_CONTROLLER_MODELS = {
 
 # (series, C?_T?_hw_type) -> thermostat model.
 #
-# Derived from field data, not from Uponor documentation - no public source
-# maps these codes. Every entry below is backed by a system whose models were
-# confirmed by its owner. Codes that are absent resolve to None rather than to
-# a guess: an unknown model is better than a wrong one (issue #36).
+# The table Uponor's own app uses (Smatrix Pulse 2 for Android, 1.0.5). Codes
+# that are absent - 5 has no name in the app either - resolve to None rather
+# than to a guess: an unknown model is better than a wrong one (issue #36).
+# Field-confirmed so far: Wave 7, Base 0, 3, 7 and 8.
+#
+# The recessed T-144 and the surface-mounted T-145 report the same values, so
+# they share a label.
 #
 # Deliberately NOT keyed on humidity or floor-temperature readings. Those
 # report what a unit is currently sensing, not what it is capable of - a
 # T-146 with no RH sensor and a T-169 sitting at 0% RH are indistinguishable
 # that way.
+BASE_DIAL_MODEL = "T-144/T-145"
 THERMOSTAT_MODELS = {
-    (SERIES_WAVE, "7"): "T-169",
+    (SERIES_BASE, "0"): BASE_DIAL_MODEL,
+    (SERIES_BASE, "1"): "T-143",
+    (SERIES_BASE, "2"): "T-141",
     (SERIES_BASE, "3"): "T-146",
+    (SERIES_BASE, "4"): "T-147",
+    (SERIES_BASE, "6"): "T-148",
+    (SERIES_BASE, "7"): "T-149",
+    (SERIES_BASE, "8"): "T-247",
+    (SERIES_WAVE, "0"): "T-165",
+    (SERIES_WAVE, "1"): "T-163",
+    (SERIES_WAVE, "2"): "T-161",
+    (SERIES_WAVE, "3"): "T-166",
+    (SERIES_WAVE, "4"): "T-167",
+    (SERIES_WAVE, "6"): "T-168",
+    (SERIES_WAVE, "7"): "T-169",
+    (SERIES_WAVE, "8"): "T-267",
 }
-# The other way round, for a cached model whose series is not cached.
+# The other way round, for a model cached by 1.1.12 or earlier.
 THERMOSTAT_MODEL_SERIES = {model: series for (series, _), model in THERMOSTAT_MODELS.items()}
 
 CONF_CREATE_CONTROLLERS = "create_controllers"
@@ -110,6 +124,12 @@ CONF_BINARY_SENSOR_VALVE = "binary_sensor_valve"
 CONF_SWITCH_SENSOR_AVG = "switch_sensor_avg"
 CONF_CONTROLLER_IO = "controller_io"
 CONF_INSTALLER_SETTINGS = "installer_settings"
+
+# Which of the two Base dials a thermostat is, as chosen in the options:
+# {thermostat serial number: option}. Changes the model shown, nothing else.
+CONF_DIAL_MODELS = "dial_models"
+DIAL_MODEL_UNSPECIFIED = "unspecified"
+DIAL_MODELS = {"t144": "T-144", "t145": "T-145"}
 
 # The documented default for every optional feature, matching the defaults the
 # config flow offers. Config entries created before the 1.1.5 refactor carry

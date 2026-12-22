@@ -4,6 +4,7 @@ from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.selector import SelectSelector, SelectSelectorConfig, SelectSelectorMode
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 import voluptuous as vol
 import logging
@@ -25,11 +26,17 @@ from .const import (
     CONF_SWITCH_SENSOR_AVG,
     CONF_CONTROLLER_IO,
     CONF_INSTALLER_SETTINGS,
+    BASE_DIAL_MODEL,
+    CONF_DIAL_MODELS,
+    DIAL_MODEL_UNSPECIFIED,
+    DIAL_MODELS,
 )
 
 from .helper import (
     create_unique_id_from_user_input,
     generate_unique_id_from_user_input_conf_name,
+    get_unique_id_from_config_entry,
+    _async_get_device_by_identifier,
     _async_get_devices_by_connection,
     _device_config_entry_ids,
 )
@@ -303,12 +310,74 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
     async def async_step_features(self, user_input=None):
         current_data = self.config_entry.data
         if user_input is not None:
-            data = {**self._pending_data, **user_input}
-            return self.async_create_entry(title=current_data['name'], data=data)
+            self._pending_data = {**self._pending_data, **user_input}
+            self._dials = self._get_base_dials()
+            if self._dials:
+                return self._show_dial_models_form()
+            return self.async_create_entry(title=current_data['name'], data=self._pending_data)
         return self.async_show_form(
             step_id="features",
             data_schema=self._features_schema(current_data),
         )
+
+    async def async_step_dial_models(self, user_input=None):
+        """Let the user say which of the two Base dials each one is."""
+        if user_input is None:
+            return self._show_dial_models_form()
+        chosen = dict(self.config_entry.data.get(CONF_DIAL_MODELS, {}))
+        for label, serial in self._dials.items():
+            option = user_input.get(label, DIAL_MODEL_UNSPECIFIED)
+            if option in DIAL_MODELS:
+                chosen[serial] = option
+            else:
+                chosen.pop(serial, None)
+        return self.async_create_entry(
+            title=self.config_entry.data['name'],
+            data={**self._pending_data, CONF_DIAL_MODELS: chosen},
+        )
+
+    def _show_dial_models_form(self):
+        chosen = self.config_entry.data.get(CONF_DIAL_MODELS, {})
+        selector = SelectSelector(SelectSelectorConfig(
+            options=[DIAL_MODEL_UNSPECIFIED, *DIAL_MODELS],
+            mode=SelectSelectorMode.DROPDOWN,
+            translation_key="dial_model",
+        ))
+        return self.async_show_form(
+            step_id="dial_models",
+            data_schema=vol.Schema({
+                vol.Required(
+                    label, default=chosen.get(serial, DIAL_MODEL_UNSPECIFIED)
+                ): selector
+                for label, serial in self._dials.items()
+            }),
+        )
+
+    def _get_base_dials(self):
+        """{field label: serial number} of every Base dial on this gateway.
+
+        Empty while the entry is not loaded. The label is the room name, so
+        the slot is added where two rooms share one.
+        """
+        unique_id = get_unique_id_from_config_entry(self.config_entry)
+        instance = self.hass.data.get(unique_id)
+        if instance is None:
+            return {}
+        proxy = instance["state_proxy"]
+        dev_reg = dr.async_get(self.hass)
+        rooms = {}
+        for thermostat in instance["thermostats"]:
+            if proxy.get_detected_model(thermostat) != BASE_DIAL_MODEL:
+                continue
+            device = _async_get_device_by_identifier(
+                dev_reg, (unique_id, proxy.get_thermostat_id(thermostat)), self.config_entry.entry_id
+            )
+            rooms[thermostat] = (device and device.name_by_user) or proxy.get_room_name(thermostat)
+        names = list(rooms.values())
+        return {
+            name if names.count(name) == 1 else f"{name} ({thermostat})": proxy.get_thermostat_id(thermostat)
+            for thermostat, name in rooms.items()
+        }
 
     def _features_schema(self, current_data):
         return vol.Schema({
